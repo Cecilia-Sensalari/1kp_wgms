@@ -584,15 +584,22 @@ def main() -> None:
         print(f"Collected {len(pair_to_occurrences)} unique ortholog pairs ({n_queued_pairs} queued); "
               f"the queued ones are marked 'yes' in {ortholog_work_dir / 'ortholog_pairs.tsv'}")
     else:
+        # ksrates rewrites its pair file with only the pairs still missing from the Ks database, so once all of them
+        # are stored the file is empty although init has run
+        n_without_init = sum(1 for config in configs if not init_output_exists(args, config))
+        if n_without_init:
+            print(
+                f"No ortholog pairs were collected yet: ksrates init has not been run for {n_without_init} of the "
+                f"{len(configs)} configs. Run the wrapper with --run_init (it lists the configs with init_done = no in "
+                f"{args.out_dir / 'config_manifest.tsv'}) and the pairs are collected afterwards."
+            )
+        else:
+            print("No ortholog pairs to compute: the ksrates init output of every config lists none missing from the "
+                  "Ks database.")
+    missing_init_outputs = [config for config in missing_pair_outputs if not init_output_exists(args, config)]
+    if missing_init_outputs:
         print(
-            "No ortholog pairs were collected yet: ksrates init has not been run for these configs. "
-            "Run the wrapper with --run_init (it lists the configs with init_done = no in "
-            f"{args.out_dir / 'config_manifest.tsv'}) and the pairs are collected afterwards."
-        )
-    if missing_pair_outputs:
-        print(
-            f"WARNING: {len(missing_pair_outputs)} configs had no collectable ksrates "
-            "pair/trio output.",
+            f"WARNING: {len(missing_init_outputs)} configs had no ksrates pair/trio output (init not run).",
             file=sys.stderr,
         )
 
