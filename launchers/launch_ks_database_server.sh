@@ -18,6 +18,8 @@
 #SBATCH --mem=4G
 
 ANALYSIS_DIR=/group/esb/cesen/1kp/ks_analysis/1kp
+# The LD_PRELOAD of the 1kp venv points to a library that does not exist inside the container
+unset LD_PRELOAD
 
 module load nextflow/x86_64/25.10.3
 
