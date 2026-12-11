@@ -1,0 +1,55 @@
+"""Deduplicating paralog species and filtering against the shared paralog Ks database."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import List
+
+from ksrates_batch_common import ks_database_has_data, make_ksrates_command
+
+
+def build_check_paralog_db_command(
+    args: argparse.Namespace,
+    config_path: Path,
+    analysis_type: str,
+) -> List[str]:
+    command = make_ksrates_command(args, ("check-paralog-db", str(config_path)))
+    if args.expert_config is not None:
+        command.extend(("--expert", str(args.expert_config)))
+    command.extend(("--type", analysis_type))
+    return command
+
+
+def species_still_needs_paralog_ks(args: argparse.Namespace, config_path: Path, collinearity: str) -> bool:
+    """
+    Checks the paralog Ks database (via 'ksrates check-paralog-db') for each analysis type
+    requested by --paranome, the collinearity of the species (column collinearity of species_metadata.tsv) and
+    --reciprocal-retention. This is what makes rerunning
+    this script after changing those flags (e.g. turning collinearity on for an already-populated
+    tree) cheap: without it, every unique species would always be queued again, running a job for species
+    that already have everything they need.
+
+    collinearity is the value of this species in species_metadata.tsv: a species without a GFF is no there and never
+    gets anchor pairs, so they must not be asked for, or it would be queued again on every run.
+
+    An unreachable database stops the whole run (see ks_database_has_data).
+
+    :return: True if at least one requested analysis type is still missing for this species
+             (a paralogs-ks command should be emitted for it), False only if every requested type
+             is already present (nothing to do for this species).
+    """
+    requested = []
+    if args.paranome == "yes":
+        requested.append("paranome")
+    if collinearity == "yes":
+        requested.append("anchors")
+    if args.reciprocal_retention == "yes":
+        requested.append("recret")
+    if not requested:
+        return False
+
+    return not all(
+        ks_database_has_data(build_check_paralog_db_command(args, config_path, analysis_type))
+        for analysis_type in requested
+    )
